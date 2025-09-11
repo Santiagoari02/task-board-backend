@@ -1,13 +1,18 @@
 package com.santiago.task_board.services;
 
+import com.santiago.task_board.dtos.RoleDto;
 import com.santiago.task_board.dtos.UserRequestDto;
 import com.santiago.task_board.dtos.UserResponseDto;
 import com.santiago.task_board.repositories.UserRepository;
+import com.santiago.task_board.schemas.Role;
 import com.santiago.task_board.schemas.User;
+import jakarta.transaction.Transactional;
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -57,8 +62,21 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public UserResponseDto findUserById(Integer id) {
-        User user = userRepository.findById(id).orElseThrow(() -> new RuntimeException("No existe el usuario."));
-        return modelMapper.map(user, UserResponseDto.class);
+        User user = userRepository.findByIdWithRoles(id).orElseThrow(() -> new RuntimeException("No existe el usuario."));
+        // copiar la colección antes de mapear (evita ConcurrentModificationException)
+        Set<Role> roles = new HashSet<>(user.getRoles());
+
+        // mapear el user a UserDTO
+        UserResponseDto dto = modelMapper.map(user, UserResponseDto.class);
+
+        // mapear los roles a RoleDTO y setearlos
+        dto.setRoles(
+                roles.stream()
+                        .map(r -> modelMapper.map(r, RoleDto.class))
+                        .collect(Collectors.toList())
+        );
+
+        return dto;
     }
 
     @Override
